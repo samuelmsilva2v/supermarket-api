@@ -98,7 +98,7 @@ class ProdutoDomainServiceImplTest {
 	void registrarProduto_deveLancarExcecao_quandoCategoriaNaoEncontrada() {
 
 		when(produtoRepository.existsByNome("Suco de Laranja")).thenReturn(false);
-		when(categoriaRepository.existsById(idCategoria)).thenReturn(false);
+		when(categoriaRepository.findById(idCategoria)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class, () -> produtoDomainService.registrarProduto(request));
 
@@ -112,7 +112,6 @@ class ProdutoDomainServiceImplTest {
 		responseDto.setNome("Suco de Laranja");
 
 		when(produtoRepository.existsByNome("Suco de Laranja")).thenReturn(false);
-		when(categoriaRepository.existsById(idCategoria)).thenReturn(true);
 		when(modelMapper.map(request, Produto.class)).thenReturn(produto);
 		when(categoriaRepository.findById(idCategoria)).thenReturn(Optional.of(categoria));
 		when(modelMapper.map(produto, ProdutoResponseDto.class)).thenReturn(responseDto);
@@ -149,7 +148,7 @@ class ProdutoDomainServiceImplTest {
 
 		when(produtoRepository.existsByNomeAndIdNot("Suco de Laranja", idProduto)).thenReturn(false);
 		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
-		when(categoriaRepository.existsById(idCategoria)).thenReturn(false);
+		when(categoriaRepository.findById(idCategoria)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class,
 				() -> produtoDomainService.atualizarProduto(idProduto, request));
@@ -165,7 +164,6 @@ class ProdutoDomainServiceImplTest {
 
 		when(produtoRepository.existsByNomeAndIdNot("Suco de Laranja", idProduto)).thenReturn(false);
 		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
-		when(categoriaRepository.existsById(idCategoria)).thenReturn(true);
 		when(categoriaRepository.findById(idCategoria)).thenReturn(Optional.of(categoria));
 		when(modelMapper.map(produto, ProdutoResponseDto.class)).thenReturn(responseDto);
 
@@ -182,7 +180,6 @@ class ProdutoDomainServiceImplTest {
 
 		when(produtoRepository.existsByNomeAndIdNot("Suco de Laranja", idProduto)).thenReturn(false);
 		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
-		when(categoriaRepository.existsById(idCategoria)).thenReturn(true);
 		when(categoriaRepository.findById(idCategoria)).thenReturn(Optional.of(categoria));
 
 		produtoDomainService.atualizarProduto(idProduto, request);
@@ -223,7 +220,7 @@ class ProdutoDomainServiceImplTest {
 	@Test
 	void consultarProdutoPorId_deveLancarExcecao_quandoNaoEncontrado() {
 
-		when(produtoRepository.existsById(idProduto)).thenReturn(false);
+		when(produtoRepository.findById(idProduto)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class, () -> produtoDomainService.consultarProdutoPorId(idProduto));
 	}
@@ -234,7 +231,6 @@ class ProdutoDomainServiceImplTest {
 		var responseDto = new ProdutoResponseDto();
 		responseDto.setNome("Suco de Laranja");
 
-		when(produtoRepository.existsById(idProduto)).thenReturn(true);
 		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
 		when(modelMapper.map(any(), eq(ProdutoResponseDto.class))).thenReturn(responseDto);
 

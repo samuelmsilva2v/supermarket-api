@@ -94,7 +94,7 @@ class CategoriaDomainServiceImplTest {
 	@Test
 	void editarCategoria_deveLancarExcecao_quandoIdNaoEncontrado() {
 
-		when(categoriaRepository.existsById(id)).thenReturn(false);
+		when(categoriaRepository.findById(id)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class, () -> categoriaDomainService.editarCategoria(id, request));
 
@@ -104,7 +104,7 @@ class CategoriaDomainServiceImplTest {
 	@Test
 	void editarCategoria_deveLancarExcecao_quandoNomeJaExiste() {
 
-		when(categoriaRepository.existsById(id)).thenReturn(true);
+		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(categoriaRepository.existsByNomeAndIdNot("Bebidas", id)).thenReturn(true);
 
 		assertThrows(CategoriaComNomeDuplicadoException.class,
@@ -119,7 +119,6 @@ class CategoriaDomainServiceImplTest {
 		var responseDto = new CategoriaResponseDto();
 		responseDto.setNome("Bebidas");
 
-		when(categoriaRepository.existsById(id)).thenReturn(true);
 		when(categoriaRepository.existsByNomeAndIdNot("Bebidas", id)).thenReturn(false);
 		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(modelMapper.map(any(Categoria.class), eq(CategoriaResponseDto.class))).thenReturn(responseDto);
@@ -166,7 +165,7 @@ class CategoriaDomainServiceImplTest {
 	@Test
 	void consultarCategoriaPorId_deveLancarExcecao_quandoNaoEncontrada() {
 
-		when(categoriaRepository.existsById(id)).thenReturn(false);
+		when(categoriaRepository.findById(id)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class, () -> categoriaDomainService.consultarCategoriaPorId(id));
 	}
@@ -177,7 +176,6 @@ class CategoriaDomainServiceImplTest {
 		var responseDto = new CategoriaResponseDto();
 		responseDto.setNome("Bebidas");
 
-		when(categoriaRepository.existsById(id)).thenReturn(true);
 		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(modelMapper.map(categoria, CategoriaResponseDto.class)).thenReturn(responseDto);
 

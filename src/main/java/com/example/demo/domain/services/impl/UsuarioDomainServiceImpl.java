@@ -125,7 +125,7 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 	@Override
 	public PaginaResponseDto<UsuarioResponseDto> consultarUsuariosPaginado(UsuarioFiltroRequestDto filtro, int pagina,
 			int tamanho) {
-		var pageable = PageRequest.of(pagina, tamanho, Sort.by("username"));
+		var pageable = PageRequest.of(pagina, Math.min(tamanho, PaginaResponseDto.TAMANHO_MAXIMO), Sort.by("username"));
 		var especificacao = UsuarioSpecification.filtrar(filtro);
 		var usuariosPage = usuarioRepository.findAll(especificacao, pageable);
 		return new PaginaResponseDto<>(usuariosPage.map(this::toUsuarioResponseDto));

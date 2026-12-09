@@ -75,7 +75,7 @@ public class MovimentacaoEstoqueDomainServiceImpl implements MovimentacaoEstoque
 		if (!produtoRepository.existsById(produtoId))
 			throw new EntityNotFoundException("Produto com ID " + produtoId + " não encontrado.");
 
-		var pageable = PageRequest.of(pagina, tamanho, Sort.by("dataHora").descending());
+		var pageable = PageRequest.of(pagina, Math.min(tamanho, PaginaResponseDto.TAMANHO_MAXIMO), Sort.by("dataHora").descending());
 		var movimentacoesPage = movimentacaoEstoqueRepository.findByProdutoId(produtoId, pageable);
 
 		return new PaginaResponseDto<>(movimentacoesPage.map(this::toMovimentacaoEstoqueResponseDto));

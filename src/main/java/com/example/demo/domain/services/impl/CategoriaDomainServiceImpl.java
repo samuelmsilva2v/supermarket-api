@@ -53,13 +53,12 @@ public class CategoriaDomainServiceImpl implements CategoriaDomainService {
 	@Override
 	public CategoriaResponseDto editarCategoria(UUID id, CategoriaRequestDto request) {
 
-		if (!categoriaRepository.existsById(id))
-			throw new EntityNotFoundException("Categoria com ID " + id + " não encontrada.");
+		var categoria = categoriaRepository.findById(id)
+				.orElseThrow(() -> new EntityNotFoundException("Categoria com ID " + id + " não encontrada."));
 
 		if (categoriaRepository.existsByNomeAndIdNot(request.getNome(), id))
 			throw new CategoriaComNomeDuplicadoException(request.getNome());
 
-		var categoria = categoriaRepository.findById(id).get();
 		categoria.setNome(request.getNome());
 
 		categoriaRepository.save(categoria);
@@ -84,10 +83,10 @@ public class CategoriaDomainServiceImpl implements CategoriaDomainService {
 	@Override
 	public CategoriaResponseDto consultarCategoriaPorId(UUID id) {
 		
-		if (!categoriaRepository.existsById(id))
-			throw new EntityNotFoundException("Categoria com ID " + id + " não encontrada.");
-	    
-		return modelMapper.map(categoriaRepository.findById(id).get(), CategoriaResponseDto.class);
+		var categoria = categoriaRepository.findById(id)
+				.orElseThrow(() -> new EntityNotFoundException("Categoria com ID " + id + " não encontrada."));
+
+		return modelMapper.map(categoria, CategoriaResponseDto.class);
 	}
 
 	@Override
@@ -99,7 +98,7 @@ public class CategoriaDomainServiceImpl implements CategoriaDomainService {
 
 	@Override
 	public PaginaResponseDto<CategoriaResponseDto> consultarCategoriaPorNome(String nome, int pagina, int tamanho) {
-		var pageable = PageRequest.of(pagina, tamanho, Sort.by("nome"));
+		var pageable = PageRequest.of(pagina, Math.min(tamanho, PaginaResponseDto.TAMANHO_MAXIMO), Sort.by("nome"));
 		var categoriasPage = categoriaRepository.findByNomeContainingIgnoreCase(nome, pageable);
 		return new PaginaResponseDto<>(categoriasPage.map(categoria -> modelMapper.map(categoria, CategoriaResponseDto.class)));
 	}
