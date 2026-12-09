@@ -105,7 +105,7 @@ class CategoriaDomainServiceImplTest {
 	void editarCategoria_deveLancarExcecao_quandoNomeJaExiste() {
 
 		when(categoriaRepository.existsById(id)).thenReturn(true);
-		when(categoriaRepository.existsByNome("Bebidas")).thenReturn(true);
+		when(categoriaRepository.existsByNomeAndIdNot("Bebidas", id)).thenReturn(true);
 
 		assertThrows(CategoriaComNomeDuplicadoException.class,
 				() -> categoriaDomainService.editarCategoria(id, request));
@@ -120,7 +120,7 @@ class CategoriaDomainServiceImplTest {
 		responseDto.setNome("Bebidas");
 
 		when(categoriaRepository.existsById(id)).thenReturn(true);
-		when(categoriaRepository.existsByNome("Bebidas")).thenReturn(false);
+		when(categoriaRepository.existsByNomeAndIdNot("Bebidas", id)).thenReturn(false);
 		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(modelMapper.map(any(Categoria.class), eq(CategoriaResponseDto.class))).thenReturn(responseDto);
 

@@ -56,7 +56,7 @@ public class CategoriaDomainServiceImpl implements CategoriaDomainService {
 		if (!categoriaRepository.existsById(id))
 			throw new EntityNotFoundException("Categoria com ID " + id + " não encontrada.");
 
-		if (categoriaRepository.existsByNome(request.getNome()))
+		if (categoriaRepository.existsByNomeAndIdNot(request.getNome(), id))
 			throw new CategoriaComNomeDuplicadoException(request.getNome());
 
 		var categoria = categoriaRepository.findById(id).get();
