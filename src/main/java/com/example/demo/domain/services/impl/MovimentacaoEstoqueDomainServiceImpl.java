@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.application.dtos.MovimentacaoEstoqueResponseDto;
 import com.example.demo.application.dtos.PaginaResponseDto;
@@ -34,10 +35,11 @@ public class MovimentacaoEstoqueDomainServiceImpl implements MovimentacaoEstoque
 	private UsuarioRepository usuarioRepository;
 
 	@Override
+	@Transactional
 	public MovimentacaoEstoqueResponseDto registrarMovimentacao(RegistrarMovimentacaoEstoqueRequestDto request,
 			String username) {
 
-		var produto = produtoRepository.findById(request.getProdutoId()).orElseThrow(
+		var produto = produtoRepository.findByIdParaAtualizacao(request.getProdutoId()).orElseThrow(
 				() -> new EntityNotFoundException("Produto com ID " + request.getProdutoId() + " não encontrado."));
 
 		if (request.getTipo() == TipoMovimentacao.SAIDA && produto.getQuantidade() < request.getQuantidade())
