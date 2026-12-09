@@ -20,4 +20,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID>, JpaSpec
 	boolean existsByEmailAndIdNot(String email, UUID id);
 
 	boolean existsByUsernameAndIdNot(String username, UUID id);
+
+	long countByPerfilNomeAndAtivoTrue(String perfil);
 }

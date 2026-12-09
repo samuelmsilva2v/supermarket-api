@@ -28,6 +28,7 @@ import com.example.demo.application.dtos.UsuarioResponseDto;
 import com.example.demo.domain.exceptions.CodigoRedefinicaoInvalidoException;
 import com.example.demo.domain.exceptions.CredenciaisInvalidasException;
 import com.example.demo.domain.exceptions.SenhaAtualInvalidaException;
+import com.example.demo.domain.exceptions.UltimoAdministradorException;
 import com.example.demo.domain.exceptions.UsuarioComEmailDuplicadoException;
 import com.example.demo.domain.exceptions.UsuarioComUsernameDuplicadoException;
 import com.example.demo.domain.exceptions.UsuarioInativoException;
@@ -46,6 +47,7 @@ import jakarta.persistence.EntityNotFoundException;
 public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 
 	private static final Duration VALIDADE_CODIGO_REDEFINICAO = Duration.ofMinutes(15);
+	private static final String PERFIL_ADMINISTRADOR = "Administrador";
 
 	@Autowired
 	private UsuarioRepository usuarioRepository;
@@ -154,6 +156,9 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 		if (perfil == null)
 			throw new IllegalArgumentException("Perfil informado é inválido.");
 
+		if (!PERFIL_ADMINISTRADOR.equals(perfil.getNome()))
+			garantirOutroAdministradorAtivo(usuario);
+
 		usuario.setNome(request.getNome());
 		usuario.setSobrenome(request.getSobrenome());
 		usuario.setUsername(request.getUsername());
@@ -170,6 +175,9 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 
 		var usuario = usuarioRepository.findById(id)
 				.orElseThrow(() -> new EntityNotFoundException("Usuário com ID " + id + " não encontrado."));
+
+		if (!request.getAtivo())
+			garantirOutroAdministradorAtivo(usuario);
 
 		usuario.setAtivo(request.getAtivo());
 
@@ -274,6 +282,13 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 			codigo.append(alfabeto.charAt(random.nextInt(alfabeto.length())));
 
 		return codigo.toString();
+	}
+
+	private void garantirOutroAdministradorAtivo(Usuario usuario) {
+
+		if (PERFIL_ADMINISTRADOR.equals(usuario.getPerfil().getNome()) && usuario.isAtivo()
+				&& usuarioRepository.countByPerfilNomeAndAtivoTrue(PERFIL_ADMINISTRADOR) <= 1)
+			throw new UltimoAdministradorException();
 	}
 
 	private UsuarioResponseDto toUsuarioResponseDto(Usuario usuario) {

@@ -39,6 +39,7 @@ import com.example.demo.domain.exceptions.CodigoRedefinicaoInvalidoException;
 import com.example.demo.domain.exceptions.CredenciaisInvalidasException;
 import com.example.demo.domain.exceptions.UsuarioComEmailDuplicadoException;
 import com.example.demo.domain.exceptions.UsuarioComUsernameDuplicadoException;
+import com.example.demo.domain.exceptions.UltimoAdministradorException;
 import com.example.demo.domain.exceptions.UsuarioInativoException;
 import com.example.demo.domain.models.entities.Perfil;
 import com.example.demo.domain.models.entities.Usuario;
@@ -480,5 +481,66 @@ class UsuarioDomainServiceImplTest {
 		request.setCodigo(codigo);
 		request.setNovaSenha("NovaSenha@123");
 		return request;
+	}
+
+	@Test
+	void atualizarStatusUsuario_deveRecusar_quandoInativariaOUltimoAdministrador() {
+
+		var admin = administradorAtivo();
+		var request = new AtualizarStatusUsuarioRequestDto();
+		request.setAtivo(false);
+
+		when(usuarioRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+		when(usuarioRepository.countByPerfilNomeAndAtivoTrue("Administrador")).thenReturn(1L);
+
+		assertThrows(UltimoAdministradorException.class,
+				() -> usuarioDomainService.atualizarStatusUsuario(admin.getId(), request));
+
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void atualizarStatusUsuario_deveInativarAdministrador_quandoExisteOutroAtivo() {
+
+		var admin = administradorAtivo();
+		var request = new AtualizarStatusUsuarioRequestDto();
+		request.setAtivo(false);
+
+		when(usuarioRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+		when(usuarioRepository.countByPerfilNomeAndAtivoTrue("Administrador")).thenReturn(2L);
+
+		usuarioDomainService.atualizarStatusUsuario(admin.getId(), request);
+
+		verify(usuarioRepository).save(admin);
+	}
+
+	@Test
+	void editarUsuario_deveRecusar_quandoRebaixariaOUltimoAdministrador() {
+
+		var admin = administradorAtivo();
+		var request = new EditarUsuarioRequestDto();
+		request.setEmail(admin.getEmail());
+		request.setUsername(admin.getUsername());
+		request.setPerfil("Operador");
+
+		when(usuarioRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+		when(perfilRepository.findByNome("Operador")).thenReturn(perfil);
+		when(usuarioRepository.countByPerfilNomeAndAtivoTrue("Administrador")).thenReturn(1L);
+
+		assertThrows(UltimoAdministradorException.class,
+				() -> usuarioDomainService.editarUsuario(admin.getId(), request));
+
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	private Usuario administradorAtivo() {
+		var perfilAdmin = new Perfil();
+		perfilAdmin.setNome("Administrador");
+		var admin = new Usuario();
+		admin.setId(UUID.randomUUID());
+		admin.setUsername("admin");
+		admin.setEmail("admin@teste.com");
+		admin.setPerfil(perfilAdmin);
+		return admin;
 	}
 }
