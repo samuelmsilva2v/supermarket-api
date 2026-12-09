@@ -9,6 +9,8 @@ import lombok.Data;
 @Data
 public class PaginaResponseDto<T> {
 
+	public static final int TAMANHO_MAXIMO = 100;
+
 	private List<T> conteudo;
 	private int paginaAtual;
 	private int tamanhoPagina;

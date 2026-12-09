@@ -76,7 +76,7 @@ class MovimentacaoEstoqueDomainServiceImplTest {
 		request.setTipo(TipoMovimentacao.ENTRADA);
 		request.setQuantidade(5);
 
-		when(produtoRepository.findById(idProduto)).thenReturn(Optional.empty());
+		when(produtoRepository.findByIdParaAtualizacao(idProduto)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class,
 				() -> movimentacaoEstoqueDomainService.registrarMovimentacao(request, "joao.silva"));
@@ -92,7 +92,7 @@ class MovimentacaoEstoqueDomainServiceImplTest {
 		request.setTipo(TipoMovimentacao.SAIDA);
 		request.setQuantidade(20);
 
-		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
+		when(produtoRepository.findByIdParaAtualizacao(idProduto)).thenReturn(Optional.of(produto));
 
 		assertThrows(EstoqueInsuficienteException.class,
 				() -> movimentacaoEstoqueDomainService.registrarMovimentacao(request, "joao.silva"));
@@ -110,7 +110,7 @@ class MovimentacaoEstoqueDomainServiceImplTest {
 		request.setQuantidade(5);
 		request.setMotivo("Reposição de fornecedor");
 
-		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
+		when(produtoRepository.findByIdParaAtualizacao(idProduto)).thenReturn(Optional.of(produto));
 		when(usuarioRepository.findByUsername("joao.silva")).thenReturn(usuario);
 
 		var response = movimentacaoEstoqueDomainService.registrarMovimentacao(request, "joao.silva");
@@ -133,7 +133,7 @@ class MovimentacaoEstoqueDomainServiceImplTest {
 		request.setQuantidade(4);
 		request.setMotivo("Venda no caixa");
 
-		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
+		when(produtoRepository.findByIdParaAtualizacao(idProduto)).thenReturn(Optional.of(produto));
 		when(usuarioRepository.findByUsername("joao.silva")).thenReturn(usuario);
 
 		var response = movimentacaoEstoqueDomainService.registrarMovimentacao(request, "joao.silva");

@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.example.demo.infrastructure.filters.JwtBearerFilter;
+import com.example.demo.infrastructure.repositories.UsuarioRepository;
 
 @Configuration
 public class JwtBearerFilterConfiguration {
@@ -14,10 +15,10 @@ public class JwtBearerFilterConfiguration {
 	private String jwtSecret;
 
 	@Bean
-	FilterRegistrationBean<JwtBearerFilter> jwtFilter() {
+	FilterRegistrationBean<JwtBearerFilter> jwtFilter(UsuarioRepository usuarioRepository) {
 
 		FilterRegistrationBean<JwtBearerFilter> filter = new FilterRegistrationBean<JwtBearerFilter>();
-		filter.setFilter(new JwtBearerFilter(jwtSecret));
+		filter.setFilter(new JwtBearerFilter(jwtSecret, usuarioRepository));
 		filter.addUrlPatterns("/api/*");
 
 		return filter;

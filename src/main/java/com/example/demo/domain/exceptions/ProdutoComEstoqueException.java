@@ -1,6 +1,6 @@
 package com.example.demo.domain.exceptions;
 
-public class ProdutoComEstoqueException extends RuntimeException {
+public class ProdutoComEstoqueException extends DomainException {
 	
 	private static final long serialVersionUID = 1L;
 

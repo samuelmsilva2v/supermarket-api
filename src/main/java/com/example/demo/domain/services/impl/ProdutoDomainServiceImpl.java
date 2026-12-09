@@ -15,6 +15,7 @@ import com.example.demo.application.dtos.ProdutoRequestDto;
 import com.example.demo.application.dtos.ProdutoResponseDto;
 import com.example.demo.domain.exceptions.ProdutoComEstoqueException;
 import com.example.demo.domain.exceptions.ProdutoComNomeDuplicadoException;
+import com.example.demo.domain.models.entities.Categoria;
 import com.example.demo.domain.models.entities.Produto;
 import com.example.demo.domain.services.interfaces.ProdutoDomainService;
 import com.example.demo.infrastructure.repositories.CategoriaRepository;
@@ -41,12 +42,11 @@ public class ProdutoDomainServiceImpl implements ProdutoDomainService {
 		if (produtoRepository.existsByNome(request.getNome()))
 			throw new ProdutoComNomeDuplicadoException(request.getNome());
 
-		if (!categoriaRepository.existsById(request.getCategoriaId()))
-			throw new EntityNotFoundException("Categoria com ID " + request.getCategoriaId() + " não encontrada.");
+		var categoria = buscarCategoria(request.getCategoriaId());
 
 		var produto = modelMapper.map(request, Produto.class);
 		produto.setId(UUID.randomUUID());
-		produto.setCategoria(categoriaRepository.findById(request.getCategoriaId()).get());
+		produto.setCategoria(categoria);
 
 		produtoRepository.save(produto);
 
@@ -62,14 +62,12 @@ public class ProdutoDomainServiceImpl implements ProdutoDomainService {
 		var produto = produtoRepository.findById(id)
 				.orElseThrow(() -> new EntityNotFoundException("Produto com ID " + id + " não encontrada."));
 
-		if (!categoriaRepository.existsById(request.getCategoriaId()))
-			throw new EntityNotFoundException("Categoria com ID " + request.getCategoriaId() + " não encontrada.");
+		var categoria = buscarCategoria(request.getCategoriaId());
 
 		produto.setNome(request.getNome());
 		produto.setPreco(request.getPreco());
-		produto.setQuantidade(request.getQuantidade());
 		produto.setUnidadeMedida(request.getUnidadeMedida());
-		produto.setCategoria(categoriaRepository.findById(request.getCategoriaId()).get());
+		produto.setCategoria(categoria);
 
 		produtoRepository.save(produto);
 
@@ -93,10 +91,10 @@ public class ProdutoDomainServiceImpl implements ProdutoDomainService {
 	@Override
 	public ProdutoResponseDto consultarProdutoPorId(UUID id) {
 
-		if (!produtoRepository.existsById(id))
-			throw new EntityNotFoundException("Produto com ID " + id + " não encontrada.");
+		var produto = produtoRepository.findById(id)
+				.orElseThrow(() -> new EntityNotFoundException("Produto com ID " + id + " não encontrada."));
 
-		return modelMapper.map(produtoRepository.findById(id), ProdutoResponseDto.class);
+		return modelMapper.map(produto, ProdutoResponseDto.class);
 	}
 
 	@Override
@@ -108,10 +106,15 @@ public class ProdutoDomainServiceImpl implements ProdutoDomainService {
 	@Override
 	public PaginaResponseDto<ProdutoResponseDto> consultarProdutosPaginado(ProdutoFiltroRequestDto filtro, int pagina,
 			int tamanho) {
-		var pageable = PageRequest.of(pagina, tamanho, Sort.by("nome"));
+		var pageable = PageRequest.of(pagina, Math.min(tamanho, PaginaResponseDto.TAMANHO_MAXIMO), Sort.by("nome"));
 		var especificacao = ProdutoSpecification.filtrar(filtro);
 		var produtosPage = produtoRepository.findAll(especificacao, pageable);
 		return new PaginaResponseDto<>(produtosPage.map(produto -> modelMapper.map(produto, ProdutoResponseDto.class)));
+	}
+
+	private Categoria buscarCategoria(UUID id) {
+		return categoriaRepository.findById(id)
+				.orElseThrow(() -> new EntityNotFoundException("Categoria com ID " + id + " não encontrada."));
 	}
 
 }

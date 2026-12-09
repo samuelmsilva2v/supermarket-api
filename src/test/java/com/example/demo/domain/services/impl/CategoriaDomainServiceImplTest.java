@@ -27,6 +27,7 @@ import com.example.demo.application.dtos.CategoriaRequestDto;
 import com.example.demo.application.dtos.CategoriaResponseDto;
 import com.example.demo.application.dtos.DashboardResponseDto;
 import com.example.demo.domain.exceptions.CategoriaComNomeDuplicadoException;
+import com.example.demo.domain.exceptions.CategoriaComProdutosException;
 import com.example.demo.domain.models.entities.Categoria;
 import com.example.demo.infrastructure.repositories.CategoriaRepository;
 import com.example.demo.infrastructure.repositories.ProdutoRepository;
@@ -93,7 +94,7 @@ class CategoriaDomainServiceImplTest {
 	@Test
 	void editarCategoria_deveLancarExcecao_quandoIdNaoEncontrado() {
 
-		when(categoriaRepository.existsById(id)).thenReturn(false);
+		when(categoriaRepository.findById(id)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class, () -> categoriaDomainService.editarCategoria(id, request));
 
@@ -103,8 +104,8 @@ class CategoriaDomainServiceImplTest {
 	@Test
 	void editarCategoria_deveLancarExcecao_quandoNomeJaExiste() {
 
-		when(categoriaRepository.existsById(id)).thenReturn(true);
-		when(categoriaRepository.existsByNome("Bebidas")).thenReturn(true);
+		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
+		when(categoriaRepository.existsByNomeAndIdNot("Bebidas", id)).thenReturn(true);
 
 		assertThrows(CategoriaComNomeDuplicadoException.class,
 				() -> categoriaDomainService.editarCategoria(id, request));
@@ -118,8 +119,7 @@ class CategoriaDomainServiceImplTest {
 		var responseDto = new CategoriaResponseDto();
 		responseDto.setNome("Bebidas");
 
-		when(categoriaRepository.existsById(id)).thenReturn(true);
-		when(categoriaRepository.existsByNome("Bebidas")).thenReturn(false);
+		when(categoriaRepository.existsByNomeAndIdNot("Bebidas", id)).thenReturn(false);
 		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(modelMapper.map(any(Categoria.class), eq(CategoriaResponseDto.class))).thenReturn(responseDto);
 
@@ -143,7 +143,7 @@ class CategoriaDomainServiceImplTest {
 		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(produtoRepository.existsByCategoriaId(id)).thenReturn(true);
 
-		var ex = assertThrows(RuntimeException.class, () -> categoriaDomainService.excluirCategoria(id));
+		var ex = assertThrows(CategoriaComProdutosException.class, () -> categoriaDomainService.excluirCategoria(id));
 
 		assertEquals("Não é possível excluir a categoria \"Bebidas\" pois existem produtos associados a ela.",
 				ex.getMessage());
@@ -165,7 +165,7 @@ class CategoriaDomainServiceImplTest {
 	@Test
 	void consultarCategoriaPorId_deveLancarExcecao_quandoNaoEncontrada() {
 
-		when(categoriaRepository.existsById(id)).thenReturn(false);
+		when(categoriaRepository.findById(id)).thenReturn(Optional.empty());
 
 		assertThrows(EntityNotFoundException.class, () -> categoriaDomainService.consultarCategoriaPorId(id));
 	}
@@ -176,7 +176,6 @@ class CategoriaDomainServiceImplTest {
 		var responseDto = new CategoriaResponseDto();
 		responseDto.setNome("Bebidas");
 
-		when(categoriaRepository.existsById(id)).thenReturn(true);
 		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(modelMapper.map(categoria, CategoriaResponseDto.class)).thenReturn(responseDto);
 

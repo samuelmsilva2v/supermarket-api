@@ -17,12 +17,15 @@ public interface CategoriaRepository extends JpaRepository<Categoria, UUID> {
 
 	boolean existsByNome(String nome);
 
+	boolean existsByNomeAndIdNot(String nome, UUID id);
+
 	Page<Categoria> findByNomeContainingIgnoreCase(String nome, Pageable pageable);
 
+	// Conta produtos com estoque, em vez de somar quantidades: somar kg com unidades e litros não tem significado.
 	@Query(value = """
 	        SELECT
 	            c.nome as nomeCategoria,
-	            COALESCE(SUM(p.quantidade), 0) as qtdProdutos
+	            COUNT(CASE WHEN p.quantidade > 0 THEN 1 END) as qtdProdutos
 	        FROM categoria c
 	        LEFT JOIN produto p ON p.categoria_id = c.id
 	        GROUP BY c.nome

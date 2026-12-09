@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import com.example.demo.domain.models.entities.Usuario;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 
 class JwtTokenComponentTest {
 
@@ -44,7 +46,8 @@ class JwtTokenComponentTest {
 		assertNotNull(token);
 		assertTrue(token.split("\\.").length == 3);
 
-		Claims claims = Jwts.parser().setSigningKey(SECRET_KEY).parseClaimsJws(token).getBody();
+		Claims claims = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8)))
+				.build().parseSignedClaims(token).getPayload();
 
 		assertEquals("joao.silva", claims.getSubject());
 		assertEquals("Administrador", claims.get("perfil", String.class));

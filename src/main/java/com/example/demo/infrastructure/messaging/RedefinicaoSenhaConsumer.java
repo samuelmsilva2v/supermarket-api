@@ -14,6 +14,6 @@ public class RedefinicaoSenhaConsumer {
 
 	@RabbitListener(queues = "${app.rabbitmq.fila.redefinicao-senha}")
 	public void receber(RedefinicaoSenhaEvento evento) {
-		emailComponent.enviarNovaSenha(evento.getEmail(), evento.getNome(), evento.getNovaSenha());
+		emailComponent.enviarCodigoRedefinicao(evento.getEmail(), evento.getNome(), evento.getCodigo());
 	}
 }

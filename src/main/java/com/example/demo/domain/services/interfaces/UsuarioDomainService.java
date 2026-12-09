@@ -12,6 +12,7 @@ import com.example.demo.application.dtos.EditarPerfilPropioRequestDto;
 import com.example.demo.application.dtos.EditarUsuarioRequestDto;
 import com.example.demo.application.dtos.EsqueciSenhaRequestDto;
 import com.example.demo.application.dtos.PaginaResponseDto;
+import com.example.demo.application.dtos.RedefinirSenhaRequestDto;
 import com.example.demo.application.dtos.UsuarioFiltroRequestDto;
 import com.example.demo.application.dtos.UsuarioResponseDto;
 
@@ -37,5 +38,7 @@ public interface UsuarioDomainService {
 	public UsuarioResponseDto alterarSenha(String username, AlterarSenhaRequestDto request);
 
 	public void esqueciSenha(EsqueciSenhaRequestDto request);
+
+	public void redefinirSenha(RedefinirSenhaRequestDto request);
 
 }

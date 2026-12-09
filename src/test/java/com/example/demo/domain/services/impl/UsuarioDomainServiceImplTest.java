@@ -2,13 +2,16 @@ package com.example.demo.domain.services.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +19,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,14 +32,20 @@ import com.example.demo.application.dtos.AtualizarStatusUsuarioRequestDto;
 import com.example.demo.application.dtos.AutenticarUsuarioRequestDto;
 import com.example.demo.application.dtos.CriarUsuarioRequestDto;
 import com.example.demo.application.dtos.EditarUsuarioRequestDto;
+import com.example.demo.application.dtos.EsqueciSenhaRequestDto;
+import com.example.demo.application.dtos.RedefinirSenhaRequestDto;
 import com.example.demo.application.dtos.UsuarioFiltroRequestDto;
+import com.example.demo.domain.exceptions.CodigoRedefinicaoInvalidoException;
 import com.example.demo.domain.exceptions.CredenciaisInvalidasException;
 import com.example.demo.domain.exceptions.UsuarioComEmailDuplicadoException;
 import com.example.demo.domain.exceptions.UsuarioComUsernameDuplicadoException;
+import com.example.demo.domain.exceptions.UltimoAdministradorException;
 import com.example.demo.domain.exceptions.UsuarioInativoException;
 import com.example.demo.domain.models.entities.Perfil;
 import com.example.demo.domain.models.entities.Usuario;
 import com.example.demo.infrastructure.components.JwtTokenComponent;
+import com.example.demo.infrastructure.messaging.RedefinicaoSenhaEvento;
+import com.example.demo.infrastructure.messaging.RedefinicaoSenhaProducer;
 import com.example.demo.infrastructure.repositories.PerfilRepository;
 import com.example.demo.infrastructure.repositories.UsuarioRepository;
 
@@ -55,6 +65,9 @@ class UsuarioDomainServiceImplTest {
 
 	@Mock
 	private JwtTokenComponent jwtTokenComponent;
+
+	@Mock
+	private RedefinicaoSenhaProducer redefinicaoSenhaProducer;
 
 	@InjectMocks
 	private UsuarioDomainServiceImpl usuarioDomainService;
@@ -376,5 +389,158 @@ class UsuarioDomainServiceImplTest {
 		assertEquals(id, response.getId());
 		assertEquals(false, response.isAtivo());
 		verify(usuarioRepository, times(1)).save(usuario);
+	}
+
+	@Test
+	void esqueciSenha_deveGuardarCodigoSemTrocarASenha() {
+
+		var usuario = new Usuario();
+		usuario.setEmail("joao@teste.com");
+		usuario.setSenha("hash-senha-atual");
+
+		when(usuarioRepository.findByEmail("joao@teste.com")).thenReturn(usuario);
+		when(passwordEncoder.encode(any())).thenReturn("hash-codigo");
+
+		var request = new EsqueciSenhaRequestDto();
+		request.setEmail("joao@teste.com");
+
+		usuarioDomainService.esqueciSenha(request);
+
+		var eventoCaptor = ArgumentCaptor.forClass(RedefinicaoSenhaEvento.class);
+		verify(redefinicaoSenhaProducer).publicar(eventoCaptor.capture());
+
+		assertEquals("hash-senha-atual", usuario.getSenha());
+		assertEquals("hash-codigo", usuario.getCodigoRedefinicaoSenha());
+		assertTrue(usuario.getCodigoRedefinicaoExpiraEm().isAfter(Instant.now()));
+		assertEquals(8, eventoCaptor.getValue().getCodigo().length());
+	}
+
+	@Test
+	void redefinirSenha_deveTrocarSenhaEInvalidarCodigo_quandoCodigoValido() {
+
+		var usuario = usuarioComCodigo(Instant.now().plusSeconds(600));
+
+		when(usuarioRepository.findByEmail("joao@teste.com")).thenReturn(usuario);
+		when(passwordEncoder.matches("ABCD2345", "hash-codigo")).thenReturn(true);
+		when(passwordEncoder.encode("NovaSenha@123")).thenReturn("hash-nova-senha");
+
+		usuarioDomainService.redefinirSenha(redefinirRequest("ABCD2345"));
+
+		assertEquals("hash-nova-senha", usuario.getSenha());
+		assertNull(usuario.getCodigoRedefinicaoSenha());
+		assertNull(usuario.getCodigoRedefinicaoExpiraEm());
+		verify(usuarioRepository).save(usuario);
+	}
+
+	@Test
+	void redefinirSenha_deveRecusar_quandoCodigoErrado() {
+
+		when(usuarioRepository.findByEmail("joao@teste.com")).thenReturn(usuarioComCodigo(Instant.now().plusSeconds(600)));
+		when(passwordEncoder.matches("ERRADO22", "hash-codigo")).thenReturn(false);
+
+		assertThrows(CodigoRedefinicaoInvalidoException.class,
+				() -> usuarioDomainService.redefinirSenha(redefinirRequest("ERRADO22")));
+
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void redefinirSenha_deveRecusar_quandoCodigoExpirado() {
+
+		when(usuarioRepository.findByEmail("joao@teste.com")).thenReturn(usuarioComCodigo(Instant.now().minusSeconds(1)));
+
+		assertThrows(CodigoRedefinicaoInvalidoException.class,
+				() -> usuarioDomainService.redefinirSenha(redefinirRequest("ABCD2345")));
+
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void redefinirSenha_deveRecusar_quandoNenhumCodigoFoiSolicitado() {
+
+		var usuario = new Usuario();
+		usuario.setEmail("joao@teste.com");
+		when(usuarioRepository.findByEmail("joao@teste.com")).thenReturn(usuario);
+
+		assertThrows(CodigoRedefinicaoInvalidoException.class,
+				() -> usuarioDomainService.redefinirSenha(redefinirRequest("ABCD2345")));
+	}
+
+	private Usuario usuarioComCodigo(Instant expiraEm) {
+		var usuario = new Usuario();
+		usuario.setEmail("joao@teste.com");
+		usuario.setSenha("hash-senha-atual");
+		usuario.setCodigoRedefinicaoSenha("hash-codigo");
+		usuario.setCodigoRedefinicaoExpiraEm(expiraEm);
+		return usuario;
+	}
+
+	private RedefinirSenhaRequestDto redefinirRequest(String codigo) {
+		var request = new RedefinirSenhaRequestDto();
+		request.setEmail("joao@teste.com");
+		request.setCodigo(codigo);
+		request.setNovaSenha("NovaSenha@123");
+		return request;
+	}
+
+	@Test
+	void atualizarStatusUsuario_deveRecusar_quandoInativariaOUltimoAdministrador() {
+
+		var admin = administradorAtivo();
+		var request = new AtualizarStatusUsuarioRequestDto();
+		request.setAtivo(false);
+
+		when(usuarioRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+		when(usuarioRepository.countByPerfilNomeAndAtivoTrue("Administrador")).thenReturn(1L);
+
+		assertThrows(UltimoAdministradorException.class,
+				() -> usuarioDomainService.atualizarStatusUsuario(admin.getId(), request));
+
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	@Test
+	void atualizarStatusUsuario_deveInativarAdministrador_quandoExisteOutroAtivo() {
+
+		var admin = administradorAtivo();
+		var request = new AtualizarStatusUsuarioRequestDto();
+		request.setAtivo(false);
+
+		when(usuarioRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+		when(usuarioRepository.countByPerfilNomeAndAtivoTrue("Administrador")).thenReturn(2L);
+
+		usuarioDomainService.atualizarStatusUsuario(admin.getId(), request);
+
+		verify(usuarioRepository).save(admin);
+	}
+
+	@Test
+	void editarUsuario_deveRecusar_quandoRebaixariaOUltimoAdministrador() {
+
+		var admin = administradorAtivo();
+		var request = new EditarUsuarioRequestDto();
+		request.setEmail(admin.getEmail());
+		request.setUsername(admin.getUsername());
+		request.setPerfil("Operador");
+
+		when(usuarioRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+		when(perfilRepository.findByNome("Operador")).thenReturn(perfil);
+		when(usuarioRepository.countByPerfilNomeAndAtivoTrue("Administrador")).thenReturn(1L);
+
+		assertThrows(UltimoAdministradorException.class,
+				() -> usuarioDomainService.editarUsuario(admin.getId(), request));
+
+		verify(usuarioRepository, never()).save(any());
+	}
+
+	private Usuario administradorAtivo() {
+		var perfilAdmin = new Perfil();
+		perfilAdmin.setNome("Administrador");
+		var admin = new Usuario();
+		admin.setId(UUID.randomUUID());
+		admin.setUsername("admin");
+		admin.setEmail("admin@teste.com");
+		admin.setPerfil(perfilAdmin);
+		return admin;
 	}
 }

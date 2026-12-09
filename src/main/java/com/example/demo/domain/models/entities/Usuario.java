@@ -1,5 +1,6 @@
 package com.example.demo.domain.models.entities;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -37,4 +38,9 @@ public class Usuario extends Auditable {
 
 	@Column(nullable = false, columnDefinition = "boolean default true")
 	private boolean ativo = true;
+
+	@Column(length = 100)
+	private String codigoRedefinicaoSenha;
+
+	private Instant codigoRedefinicaoExpiraEm;
 }

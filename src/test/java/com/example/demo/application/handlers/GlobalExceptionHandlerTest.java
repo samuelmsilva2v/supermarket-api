@@ -7,14 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.example.demo.domain.exceptions.CategoriaComNomeDuplicadoException;
-import com.example.demo.domain.exceptions.CredenciaisInvalidasException;
+import com.example.demo.domain.exceptions.CategoriaComProdutosException;
 import com.example.demo.domain.exceptions.EstoqueInsuficienteException;
-import com.example.demo.domain.exceptions.ProdutoComEstoqueException;
-import com.example.demo.domain.exceptions.ProdutoComNomeDuplicadoException;
-import com.example.demo.domain.exceptions.UsuarioComEmailDuplicadoException;
-import com.example.demo.domain.exceptions.UsuarioComUsernameDuplicadoException;
-import com.example.demo.domain.exceptions.UsuarioInativoException;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -28,12 +22,22 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	void handleRuntimeException_deveRetornarBadRequest() {
+	void handleDomainException_deveRetornarBadRequestComMensagem() {
 
-		var response = handler.handleRuntimeException(new RuntimeException("erro genérico"));
+		var response = handler.handleDomainException(new EstoqueInsuficienteException("Arroz", 5, 10));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("erro genérico", response.getBody());
+		assertEquals("Estoque insuficiente para o produto 'Arroz': disponível 5, solicitado 10.", response.getBody());
+	}
+
+	@Test
+	void handleDomainException_deveTratarCategoriaComProdutos() {
+
+		var response = handler.handleDomainException(new CategoriaComProdutosException("Bebidas"));
+
+		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+		assertEquals("Não é possível excluir a categoria \"Bebidas\" pois existem produtos associados a ela.",
+				response.getBody());
 	}
 
 	@Test
@@ -46,16 +50,6 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	void handleResponseStatusException_deveRetornarStatusInformado() {
-
-		var response = handler
-				.handleResponseStatusException(new ResponseStatusException(HttpStatus.CONFLICT, "conflito"));
-
-		assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
-		assertEquals("conflito", response.getBody());
-	}
-
-	@Test
 	void handleIllegalArgumentException_deveRetornarBadRequest() {
 
 		var response = handler.handleIllegalArgumentException(new IllegalArgumentException("argumento inválido"));
@@ -65,84 +59,29 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	void handleCategoriaComNomeDuplicado_deveRetornarBadRequest() {
+	void handleRequisicaoMalFormada_deveRetornarBadRequestSemDetalhesInternos() {
 
-		var response = handler.handleCategoriaComNomeDuplicado(new CategoriaComNomeDuplicadoException("Bebidas"));
+		var response = handler.handleRequisicaoMalFormada(new RuntimeException("JSON parse error: ..."));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("Já existe uma categoria cadastrada com o nome: Bebidas.", response.getBody());
+		assertEquals("Requisição inválida.", response.getBody());
 	}
 
 	@Test
-	void handleProdutoComNomeDuplicado_deveRetornarBadRequest() {
+	void handleGenericException_deveManterStatusDeExcecoesDoSpring() {
 
-		var response = handler.handleProdutoComNomeDuplicado(new ProdutoComNomeDuplicadoException("Arroz"));
+		var response = handler.handleGenericException(new ResponseStatusException(HttpStatus.CONFLICT, "conflito"));
 
-		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("Já existe um produto cadastrado com o nome: Arroz.", response.getBody());
+		assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+		assertEquals("conflito", response.getBody());
 	}
 
 	@Test
-	void handleProdutoComEstoque_deveRetornarBadRequest() {
+	void handleGenericException_deveRetornar500SemExporMensagemInterna() {
 
-		var response = handler.handleProdutoComEstoque(new ProdutoComEstoqueException("Arroz", 3));
-
-		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("Não é possível excluir o produto 'Arroz' porque ainda possui 3 unidades em estoque.",
-				response.getBody());
-	}
-
-	@Test
-	void handleUsuarioComEmailDuplicado_deveRetornarBadRequest() {
-
-		var response = handler.handleUsuarioComEmailDuplicado(new UsuarioComEmailDuplicadoException());
-
-		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("O e-mail informado já está cadastrado, tente outro.", response.getBody());
-	}
-
-	@Test
-	void handleUsuarioComUsernameDuplicado_deveRetornarBadRequest() {
-
-		var response = handler.handleUsuarioComUsernameDuplicado(new UsuarioComUsernameDuplicadoException());
-
-		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("O username informado já está cadastrado, tente outro.", response.getBody());
-	}
-
-	@Test
-	void handleCredenciaisInvalidas_deveRetornarBadRequest() {
-
-		var response = handler.handleCredenciaisInvalidas(new CredenciaisInvalidasException());
-
-		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("Acesso negado. Usuário não encontrado.", response.getBody());
-	}
-
-	@Test
-	void handleEstoqueInsuficiente_deveRetornarBadRequest() {
-
-		var response = handler.handleEstoqueInsuficiente(new EstoqueInsuficienteException("Arroz", 5, 10));
-
-		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("Estoque insuficiente para o produto 'Arroz': disponível 5, solicitado 10.", response.getBody());
-	}
-
-	@Test
-	void handleUsuarioInativo_deveRetornarBadRequest() {
-
-		var response = handler.handleUsuarioInativo(new UsuarioInativoException());
-
-		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-		assertEquals("Usuário inativo. Entre em contato com um administrador.", response.getBody());
-	}
-
-	@Test
-	void handleGenericException_deveRetornarInternalServerError() {
-
-		var response = handler.handleGenericException(new Exception("falha inesperada"));
+		var response = handler.handleGenericException(new NullPointerException("Cannot invoke \"x\" because null"));
 
 		assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-		assertEquals("Ocorreu um erro inesperado: falha inesperada", response.getBody());
+		assertEquals("Ocorreu um erro inesperado.", response.getBody());
 	}
 }

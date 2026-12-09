@@ -10,5 +10,5 @@ public class RedefinicaoSenhaEvento implements Serializable {
 
 	private String nome;
 	private String email;
-	private String novaSenha;
+	private String codigo;
 }

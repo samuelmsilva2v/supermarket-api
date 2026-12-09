@@ -1,9 +1,8 @@
 package com.example.demo.domain.services.impl;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +10,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.application.dtos.AlterarSenhaRequestDto;
 import com.example.demo.application.dtos.AtualizarStatusUsuarioRequestDto;
@@ -22,10 +22,13 @@ import com.example.demo.application.dtos.EditarPerfilPropioRequestDto;
 import com.example.demo.application.dtos.EditarUsuarioRequestDto;
 import com.example.demo.application.dtos.EsqueciSenhaRequestDto;
 import com.example.demo.application.dtos.PaginaResponseDto;
+import com.example.demo.application.dtos.RedefinirSenhaRequestDto;
 import com.example.demo.application.dtos.UsuarioFiltroRequestDto;
 import com.example.demo.application.dtos.UsuarioResponseDto;
+import com.example.demo.domain.exceptions.CodigoRedefinicaoInvalidoException;
 import com.example.demo.domain.exceptions.CredenciaisInvalidasException;
 import com.example.demo.domain.exceptions.SenhaAtualInvalidaException;
+import com.example.demo.domain.exceptions.UltimoAdministradorException;
 import com.example.demo.domain.exceptions.UsuarioComEmailDuplicadoException;
 import com.example.demo.domain.exceptions.UsuarioComUsernameDuplicadoException;
 import com.example.demo.domain.exceptions.UsuarioInativoException;
@@ -42,6 +45,9 @@ import jakarta.persistence.EntityNotFoundException;
 
 @Service
 public class UsuarioDomainServiceImpl implements UsuarioDomainService {
+
+	private static final Duration VALIDADE_CODIGO_REDEFINICAO = Duration.ofMinutes(15);
+	private static final String PERFIL_ADMINISTRADOR = "Administrador";
 
 	@Autowired
 	private UsuarioRepository usuarioRepository;
@@ -119,7 +125,7 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 	@Override
 	public PaginaResponseDto<UsuarioResponseDto> consultarUsuariosPaginado(UsuarioFiltroRequestDto filtro, int pagina,
 			int tamanho) {
-		var pageable = PageRequest.of(pagina, tamanho, Sort.by("username"));
+		var pageable = PageRequest.of(pagina, Math.min(tamanho, PaginaResponseDto.TAMANHO_MAXIMO), Sort.by("username"));
 		var especificacao = UsuarioSpecification.filtrar(filtro);
 		var usuariosPage = usuarioRepository.findAll(especificacao, pageable);
 		return new PaginaResponseDto<>(usuariosPage.map(this::toUsuarioResponseDto));
@@ -150,6 +156,9 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 		if (perfil == null)
 			throw new IllegalArgumentException("Perfil informado é inválido.");
 
+		if (!PERFIL_ADMINISTRADOR.equals(perfil.getNome()))
+			garantirOutroAdministradorAtivo(usuario);
+
 		usuario.setNome(request.getNome());
 		usuario.setSobrenome(request.getSobrenome());
 		usuario.setUsername(request.getUsername());
@@ -166,6 +175,9 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 
 		var usuario = usuarioRepository.findById(id)
 				.orElseThrow(() -> new EntityNotFoundException("Usuário com ID " + id + " não encontrado."));
+
+		if (!request.getAtivo())
+			garantirOutroAdministradorAtivo(usuario);
 
 		usuario.setAtivo(request.getAtivo());
 
@@ -220,52 +232,63 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 		return toUsuarioResponseDto(usuario);
 	}
 
+	// Se a publicação no RabbitMQ falhar, não deixa salvo um código que ninguém recebeu.
 	@Override
+	@Transactional
 	public void esqueciSenha(EsqueciSenhaRequestDto request) {
 
 		var usuario = usuarioRepository.findByEmail(request.getEmail());
 		if (usuario == null)
 			throw new EntityNotFoundException("Nenhum usuário encontrado com o e-mail informado.");
 
-		var novaSenha = gerarNovaSenha();
+		var codigo = gerarCodigoRedefinicao();
 
-		usuario.setSenha(passwordEncoder.encode(novaSenha));
+		usuario.setCodigoRedefinicaoSenha(passwordEncoder.encode(codigo));
+		usuario.setCodigoRedefinicaoExpiraEm(Instant.now().plus(VALIDADE_CODIGO_REDEFINICAO));
 		usuarioRepository.save(usuario);
 
 		var evento = new RedefinicaoSenhaEvento();
 		evento.setNome(usuario.getNome());
 		evento.setEmail(usuario.getEmail());
-		evento.setNovaSenha(novaSenha);
+		evento.setCodigo(codigo);
 
 		redefinicaoSenhaProducer.publicar(evento);
 	}
 
-	// Gera uma senha aleatória atendendo aos mesmos critérios de complexidade exigidos no cadastro,
-	// evitando caracteres ambíguos (I, O, l, 0, 1) para facilitar a leitura no e-mail
-	private String gerarNovaSenha() {
+	@Override
+	public void redefinirSenha(RedefinirSenhaRequestDto request) {
 
-		var maiusculas = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-		var minusculas = "abcdefghijkmnpqrstuvwxyz";
-		var numeros = "23456789";
-		var simbolos = "@#$%^&+=!";
-		var todos = maiusculas + minusculas + numeros + simbolos;
+		var usuario = usuarioRepository.findByEmail(request.getEmail());
 
+		if (usuario == null || usuario.getCodigoRedefinicaoSenha() == null
+				|| Instant.now().isAfter(usuario.getCodigoRedefinicaoExpiraEm())
+				|| !passwordEncoder.matches(request.getCodigo(), usuario.getCodigoRedefinicaoSenha()))
+			throw new CodigoRedefinicaoInvalidoException();
+
+		usuario.setSenha(passwordEncoder.encode(request.getNovaSenha()));
+		usuario.setCodigoRedefinicaoSenha(null);
+		usuario.setCodigoRedefinicaoExpiraEm(null);
+		usuarioRepository.save(usuario);
+	}
+
+	// Sem caracteres ambíguos (I, O, 0, 1) para facilitar a digitação a partir do e-mail
+	private String gerarCodigoRedefinicao() {
+
+		var alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 		var random = new SecureRandom();
-		var caracteres = new ArrayList<Character>();
-		caracteres.add(maiusculas.charAt(random.nextInt(maiusculas.length())));
-		caracteres.add(minusculas.charAt(random.nextInt(minusculas.length())));
-		caracteres.add(numeros.charAt(random.nextInt(numeros.length())));
-		caracteres.add(simbolos.charAt(random.nextInt(simbolos.length())));
+		var codigo = new StringBuilder();
 
-		for (int i = caracteres.size(); i < 12; i++)
-			caracteres.add(todos.charAt(random.nextInt(todos.length())));
+		for (int i = 0; i < 8; i++)
+			codigo.append(alfabeto.charAt(random.nextInt(alfabeto.length())));
 
-		Collections.shuffle(caracteres, random);
+		return codigo.toString();
+	}
 
-		var senha = new StringBuilder();
-		caracteres.forEach(senha::append);
+	private void garantirOutroAdministradorAtivo(Usuario usuario) {
 
-		return senha.toString();
+		if (PERFIL_ADMINISTRADOR.equals(usuario.getPerfil().getNome()) && usuario.isAtivo()
+				&& usuarioRepository.countByPerfilNomeAndAtivoTrue(PERFIL_ADMINISTRADOR) <= 1)
+			throw new UltimoAdministradorException();
 	}
 
 	private UsuarioResponseDto toUsuarioResponseDto(Usuario usuario) {
