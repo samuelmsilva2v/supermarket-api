@@ -7,7 +7,10 @@ import javax.crypto.SecretKey;
 
 import org.springframework.web.filter.GenericFilterBean;
 
+import com.example.demo.infrastructure.repositories.UsuarioRepository;
+
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
@@ -20,9 +23,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class JwtBearerFilter extends GenericFilterBean {
 
 	private final SecretKey chave;
+	private final UsuarioRepository usuarioRepository;
 
-	public JwtBearerFilter(String secretKey) {
+	public JwtBearerFilter(String secretKey, UsuarioRepository usuarioRepository) {
 		this.chave = Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
+		this.usuarioRepository = usuarioRepository;
 	}
 
 	@Override
@@ -53,23 +58,31 @@ public class JwtBearerFilter extends GenericFilterBean {
 			return;
 		}
 
+		Claims claims;
 		try {
-			final String token = authHeader.substring(7);
-			Claims claims = Jwts.parser().verifyWith(chave).build().parseSignedClaims(token).getPayload();
-
-			boolean autoatendimento = uri.equals("/api/usuario/me") || uri.equals("/api/usuario/me/senha");
-			boolean restritoAAdministrador = !autoatendimento
-					&& (uri.equals("/api/usuario") || uri.matches("/api/usuario/.+"));
-			if (restritoAAdministrador && !"Administrador".equals(claims.get("perfil", String.class))) {
-				response.sendError(HttpServletResponse.SC_FORBIDDEN, "Acesso restrito a administradores.");
-				return;
-			}
-
-			request.setAttribute("claims", claims);
-			filterChain.doFilter(request, response);
+			claims = Jwts.parser().verifyWith(chave).build().parseSignedClaims(authHeader.substring(7)).getPayload();
 		}
-		catch (Exception e) {
+		catch (JwtException | IllegalArgumentException e) {
 			response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido ou expirado.");
+			return;
 		}
+
+		// O token vale por 30 min; consultar o banco faz inativação e troca de perfil valerem na hora.
+		var usuario = usuarioRepository.findByUsername(claims.getSubject());
+		if (usuario == null || !usuario.isAtivo()) {
+			response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Acesso não autorizado.");
+			return;
+		}
+
+		boolean autoatendimento = uri.equals("/api/usuario/me") || uri.equals("/api/usuario/me/senha");
+		boolean restritoAAdministrador = !autoatendimento
+				&& (uri.equals("/api/usuario") || uri.matches("/api/usuario/.+"));
+		if (restritoAAdministrador && !"Administrador".equals(usuario.getPerfil().getNome())) {
+			response.sendError(HttpServletResponse.SC_FORBIDDEN, "Acesso restrito a administradores.");
+			return;
+		}
+
+		request.setAttribute("claims", claims);
+		filterChain.doFilter(request, response);
 	}
 }
