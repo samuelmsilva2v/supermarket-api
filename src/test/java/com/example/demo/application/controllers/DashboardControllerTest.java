@@ -32,7 +32,7 @@ class DashboardControllerTest {
 
 		when(categoriaDomainService.buscarQuantidadePorCategoria()).thenReturn(List.of(dashboardDto));
 
-		var result = dashboardController.produtosCategoria();
+		var result = dashboardController.produtosPorCategoria();
 
 		assertEquals(1, result.size());
 		assertEquals("Bebidas", result.get(0).getNomeCategoria());
