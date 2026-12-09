@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.UUID;
 
@@ -19,7 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -46,9 +47,9 @@ class JwtBearerFilterTest {
 	}
 
 	private String buildToken(String perfil, long expirationOffsetMillis) {
-		return Jwts.builder().setSubject("joao.silva").claim("perfil", perfil).setIssuedAt(new Date())
-				.setExpiration(new Date(System.currentTimeMillis() + expirationOffsetMillis))
-				.signWith(SignatureAlgorithm.HS256, SECRET_KEY).compact();
+		return Jwts.builder().subject("joao.silva").claim("perfil", perfil).issuedAt(new Date())
+				.expiration(new Date(System.currentTimeMillis() + expirationOffsetMillis))
+				.signWith(Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8))).compact();
 	}
 
 	@Test

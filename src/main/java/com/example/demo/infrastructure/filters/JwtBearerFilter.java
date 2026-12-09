@@ -1,11 +1,15 @@
 package com.example.demo.infrastructure.filters;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+import javax.crypto.SecretKey;
 
 import org.springframework.web.filter.GenericFilterBean;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
@@ -15,10 +19,10 @@ import jakarta.servlet.http.HttpServletResponse;
 
 public class JwtBearerFilter extends GenericFilterBean {
 
-	private final String secretKey;
+	private final SecretKey chave;
 
 	public JwtBearerFilter(String secretKey) {
-		this.secretKey = secretKey;
+		this.chave = Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
 	}
 
 	@Override
@@ -51,7 +55,7 @@ public class JwtBearerFilter extends GenericFilterBean {
 
 		try {
 			final String token = authHeader.substring(7);
-			Claims claims = Jwts.parser().setSigningKey(secretKey).parseClaimsJws(token).getBody();
+			Claims claims = Jwts.parser().verifyWith(chave).build().parseSignedClaims(token).getPayload();
 
 			boolean autoatendimento = uri.equals("/api/usuario/me") || uri.equals("/api/usuario/me/senha");
 			boolean restritoAAdministrador = !autoatendimento
