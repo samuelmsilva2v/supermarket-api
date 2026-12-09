@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
-    name: Build and test
+  build:
+    name: Build
     runs-on: ubuntu-latest
 
     steps:
@@ -23,5 +23,93 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Compile, test and package
-        run: ./mvnw -B verify
+      - name: Package jar
+        run: ./mvnw -B package -DskipTests
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-jar
+          path: target/supermarket-api-*.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  tests:
+    name: Tests
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run tests
+        run: ./mvnw -B test
+
+  deploy:
+    name: Deploy
+    needs: [build, tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    # Elastic Beanstalk rejects an update while another one is still running
+    concurrency: deploy-elastic-beanstalk
+
+    env:
+      EB_APPLICATION: api-pedidos
+      EB_ENVIRONMENT: Api-pedidos-env
+
+    steps:
+      - name: Download jar
+        uses: actions/download-artifact@v8
+        with:
+          name: app-jar
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2
+
+      - name: Upload jar to S3
+        run: |
+          VERSION="${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}"
+          BUCKET=$(aws elasticbeanstalk create-storage-location --query S3Bucket --output text)
+          KEY="$EB_APPLICATION/$VERSION.jar"
+          aws s3 cp supermarket-api-*.jar "s3://$BUCKET/$KEY"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUCKET=$BUCKET" >> "$GITHUB_ENV"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+
+      - name: Create application version
+        run: |
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APPLICATION" \
+            --version-label "$VERSION" \
+            --source-bundle S3Bucket="$BUCKET",S3Key="$KEY"
+
+      - name: Deploy to Elastic Beanstalk
+        run: |
+          aws elasticbeanstalk update-environment \
+            --application-name "$EB_APPLICATION" \
+            --environment-name "$EB_ENVIRONMENT" \
+            --version-label "$VERSION"
+          aws elasticbeanstalk wait environment-updated \
+            --application-name "$EB_APPLICATION" \
+            --environment-names "$EB_ENVIRONMENT"
+
+      - name: Check environment health
+        run: |
+          read -r DEPLOYED HEALTH < <(aws elasticbeanstalk describe-environments \
+            --application-name "$EB_APPLICATION" \
+            --environment-names "$EB_ENVIRONMENT" \
+            --query 'Environments[0].[VersionLabel,Health]' --output text)
+          echo "Deployed version: $DEPLOYED, health: $HEALTH"
+          if [ "$DEPLOYED" != "$VERSION" ] || [ "$HEALTH" = "Red" ]; then
+            echo "::error::Deploy of $VERSION did not complete successfully (version $DEPLOYED, health $HEALTH)"
+            exit 1
+          fi
