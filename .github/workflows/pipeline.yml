@@ -60,8 +60,8 @@ jobs:
     concurrency: deploy-elastic-beanstalk
 
     env:
-      EB_APPLICATION: api-pedidos
-      EB_ENVIRONMENT: Api-pedidos-env
+      EB_APPLICATION: supermarket-api
+      EB_ENVIRONMENT: supermarket-api-prod
 
     steps:
       - name: Download jar
