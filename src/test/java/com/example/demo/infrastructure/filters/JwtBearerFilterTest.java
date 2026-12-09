@@ -67,7 +67,7 @@ class JwtBearerFilterTest {
 	void doFilter_deveLiberarRotaDeAutenticacaoSemToken() throws Exception {
 
 		when(request.getMethod()).thenReturn("POST");
-		when(request.getRequestURI()).thenReturn("/api/usuario/autenticar");
+		when(request.getServletPath()).thenReturn("/api/usuario/autenticar");
 
 		filter.doFilter(request, response, filterChain);
 
@@ -79,7 +79,7 @@ class JwtBearerFilterTest {
 	void doFilter_deveRetornar401_quandoSemHeaderAuthorization() throws Exception {
 
 		when(request.getMethod()).thenReturn("GET");
-		when(request.getRequestURI()).thenReturn("/api/produtos");
+		when(request.getServletPath()).thenReturn("/api/produtos");
 		when(request.getHeader("Authorization")).thenReturn(null);
 
 		filter.doFilter(request, response, filterChain);
@@ -92,7 +92,7 @@ class JwtBearerFilterTest {
 	void doFilter_deveRetornar401_quandoHeaderNaoComecaComBearer() throws Exception {
 
 		when(request.getMethod()).thenReturn("GET");
-		when(request.getRequestURI()).thenReturn("/api/produtos");
+		when(request.getServletPath()).thenReturn("/api/produtos");
 		when(request.getHeader("Authorization")).thenReturn("Basic algumacoisa");
 
 		filter.doFilter(request, response, filterChain);
@@ -107,7 +107,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Operador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("GET");
-		when(request.getRequestURI()).thenReturn("/api/produtos");
+		when(request.getServletPath()).thenReturn("/api/produtos");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -123,7 +123,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Administrador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("POST");
-		when(request.getRequestURI()).thenReturn("/api/usuario/criar");
+		when(request.getServletPath()).thenReturn("/api/usuario/criar");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -138,7 +138,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Operador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("POST");
-		when(request.getRequestURI()).thenReturn("/api/usuario/criar");
+		when(request.getServletPath()).thenReturn("/api/usuario/criar");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -154,7 +154,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Administrador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("GET");
-		when(request.getRequestURI()).thenReturn("/api/usuario");
+		when(request.getServletPath()).thenReturn("/api/usuario");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -169,7 +169,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Operador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("GET");
-		when(request.getRequestURI()).thenReturn("/api/usuario");
+		when(request.getServletPath()).thenReturn("/api/usuario");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -185,7 +185,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Administrador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("PUT");
-		when(request.getRequestURI()).thenReturn("/api/usuario/" + UUID.randomUUID());
+		when(request.getServletPath()).thenReturn("/api/usuario/" + UUID.randomUUID());
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -200,7 +200,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Operador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("PUT");
-		when(request.getRequestURI()).thenReturn("/api/usuario/" + UUID.randomUUID());
+		when(request.getServletPath()).thenReturn("/api/usuario/" + UUID.randomUUID());
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -216,7 +216,7 @@ class JwtBearerFilterTest {
 		var token = buildToken("Administrador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("PATCH");
-		when(request.getRequestURI()).thenReturn("/api/usuario/" + UUID.randomUUID() + "/status");
+		when(request.getServletPath()).thenReturn("/api/usuario/" + UUID.randomUUID() + "/status");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -231,7 +231,24 @@ class JwtBearerFilterTest {
 		var token = buildToken("Operador", 1_800_000);
 
 		when(request.getMethod()).thenReturn("PATCH");
-		when(request.getRequestURI()).thenReturn("/api/usuario/" + UUID.randomUUID() + "/status");
+		when(request.getServletPath()).thenReturn("/api/usuario/" + UUID.randomUUID() + "/status");
+		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+
+		filter.doFilter(request, response, filterChain);
+
+		verify(response, times(1)).sendError(HttpServletResponse.SC_FORBIDDEN,
+				"Acesso restrito a administradores.");
+		verify(filterChain, never()).doFilter(any(), any());
+	}
+
+	@Test
+	void doFilter_deveRetornar403_quandoOperadorUsaUrlComParametroDeCaminho() throws Exception {
+
+		var token = buildToken("Operador", 1_800_000);
+
+		// O container entrega "/api/usuario;x" como servletPath "/api/usuario", que é o que o Spring roteia
+		when(request.getMethod()).thenReturn("GET");
+		when(request.getServletPath()).thenReturn("/api/usuario");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
 		filter.doFilter(request, response, filterChain);
@@ -247,7 +264,7 @@ class JwtBearerFilterTest {
 		var tokenExpirado = buildToken("Operador", -1_000);
 
 		when(request.getMethod()).thenReturn("GET");
-		when(request.getRequestURI()).thenReturn("/api/produtos");
+		when(request.getServletPath()).thenReturn("/api/produtos");
 		when(request.getHeader("Authorization")).thenReturn("Bearer " + tokenExpirado);
 
 		filter.doFilter(request, response, filterChain);

@@ -34,7 +34,9 @@ public class JwtBearerFilter extends GenericFilterBean {
 			return;
 		}
 
-		String uri = request.getRequestURI();
+		// getRequestURI() vem cru (com ";..." e "%xx"), enquanto o Spring roteia pelo caminho decodificado;
+		// comparar o cru deixaria "/api/usuario;x" escapar da checagem de administrador.
+		String uri = request.getServletPath() + (request.getPathInfo() != null ? request.getPathInfo() : "");
 		if (uri.equals("/api/usuario/autenticar") || uri.equals("/api/usuario/esqueci-senha")) {
 			filterChain.doFilter(request, response);
 			return;
