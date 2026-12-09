@@ -1,9 +1,8 @@
 package com.example.demo.domain.services.impl;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,8 +22,10 @@ import com.example.demo.application.dtos.EditarPerfilPropioRequestDto;
 import com.example.demo.application.dtos.EditarUsuarioRequestDto;
 import com.example.demo.application.dtos.EsqueciSenhaRequestDto;
 import com.example.demo.application.dtos.PaginaResponseDto;
+import com.example.demo.application.dtos.RedefinirSenhaRequestDto;
 import com.example.demo.application.dtos.UsuarioFiltroRequestDto;
 import com.example.demo.application.dtos.UsuarioResponseDto;
+import com.example.demo.domain.exceptions.CodigoRedefinicaoInvalidoException;
 import com.example.demo.domain.exceptions.CredenciaisInvalidasException;
 import com.example.demo.domain.exceptions.SenhaAtualInvalidaException;
 import com.example.demo.domain.exceptions.UsuarioComEmailDuplicadoException;
@@ -43,6 +44,8 @@ import jakarta.persistence.EntityNotFoundException;
 
 @Service
 public class UsuarioDomainServiceImpl implements UsuarioDomainService {
+
+	private static final Duration VALIDADE_CODIGO_REDEFINICAO = Duration.ofMinutes(15);
 
 	@Autowired
 	private UsuarioRepository usuarioRepository;
@@ -221,7 +224,7 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 		return toUsuarioResponseDto(usuario);
 	}
 
-	// Se a publicação no RabbitMQ falhar, desfaz a troca da senha: senão o usuário fica com uma senha que nunca recebeu.
+	// Se a publicação no RabbitMQ falhar, não deixa salvo um código que ninguém recebeu.
 	@Override
 	@Transactional
 	public void esqueciSenha(EsqueciSenhaRequestDto request) {
@@ -230,45 +233,47 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 		if (usuario == null)
 			throw new EntityNotFoundException("Nenhum usuário encontrado com o e-mail informado.");
 
-		var novaSenha = gerarNovaSenha();
+		var codigo = gerarCodigoRedefinicao();
 
-		usuario.setSenha(passwordEncoder.encode(novaSenha));
+		usuario.setCodigoRedefinicaoSenha(passwordEncoder.encode(codigo));
+		usuario.setCodigoRedefinicaoExpiraEm(Instant.now().plus(VALIDADE_CODIGO_REDEFINICAO));
 		usuarioRepository.save(usuario);
 
 		var evento = new RedefinicaoSenhaEvento();
 		evento.setNome(usuario.getNome());
 		evento.setEmail(usuario.getEmail());
-		evento.setNovaSenha(novaSenha);
+		evento.setCodigo(codigo);
 
 		redefinicaoSenhaProducer.publicar(evento);
 	}
 
-	// Gera uma senha aleatória atendendo aos mesmos critérios de complexidade exigidos no cadastro,
-	// evitando caracteres ambíguos (I, O, l, 0, 1) para facilitar a leitura no e-mail
-	private String gerarNovaSenha() {
+	@Override
+	public void redefinirSenha(RedefinirSenhaRequestDto request) {
 
-		var maiusculas = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-		var minusculas = "abcdefghijkmnpqrstuvwxyz";
-		var numeros = "23456789";
-		var simbolos = "@#$%^&+=!";
-		var todos = maiusculas + minusculas + numeros + simbolos;
+		var usuario = usuarioRepository.findByEmail(request.getEmail());
 
+		if (usuario == null || usuario.getCodigoRedefinicaoSenha() == null
+				|| Instant.now().isAfter(usuario.getCodigoRedefinicaoExpiraEm())
+				|| !passwordEncoder.matches(request.getCodigo(), usuario.getCodigoRedefinicaoSenha()))
+			throw new CodigoRedefinicaoInvalidoException();
+
+		usuario.setSenha(passwordEncoder.encode(request.getNovaSenha()));
+		usuario.setCodigoRedefinicaoSenha(null);
+		usuario.setCodigoRedefinicaoExpiraEm(null);
+		usuarioRepository.save(usuario);
+	}
+
+	// Sem caracteres ambíguos (I, O, 0, 1) para facilitar a digitação a partir do e-mail
+	private String gerarCodigoRedefinicao() {
+
+		var alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 		var random = new SecureRandom();
-		var caracteres = new ArrayList<Character>();
-		caracteres.add(maiusculas.charAt(random.nextInt(maiusculas.length())));
-		caracteres.add(minusculas.charAt(random.nextInt(minusculas.length())));
-		caracteres.add(numeros.charAt(random.nextInt(numeros.length())));
-		caracteres.add(simbolos.charAt(random.nextInt(simbolos.length())));
+		var codigo = new StringBuilder();
 
-		for (int i = caracteres.size(); i < 12; i++)
-			caracteres.add(todos.charAt(random.nextInt(todos.length())));
+		for (int i = 0; i < 8; i++)
+			codigo.append(alfabeto.charAt(random.nextInt(alfabeto.length())));
 
-		Collections.shuffle(caracteres, random);
-
-		var senha = new StringBuilder();
-		caracteres.forEach(senha::append);
-
-		return senha.toString();
+		return codigo.toString();
 	}
 
 	private UsuarioResponseDto toUsuarioResponseDto(Usuario usuario) {

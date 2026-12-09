@@ -15,23 +15,24 @@ public class EmailComponent {
 	@Value("${app.mail.remetente}")
 	private String remetente;
 
-	public void enviarNovaSenha(String destinatario, String nome, String novaSenha) {
+	public void enviarCodigoRedefinicao(String destinatario, String nome, String codigo) {
 
 		var mensagem = new SimpleMailMessage();
 		mensagem.setFrom(remetente);
 		mensagem.setTo(destinatario);
-		mensagem.setSubject("Sua nova senha de acesso - Supermercado");
+		mensagem.setSubject("Código para redefinir sua senha - Supermercado");
 		mensagem.setText("""
 				Olá, %s!
 
 				Recebemos uma solicitação de redefinição de senha para a sua conta no sistema Supermercado.
 
-				Sua nova senha de acesso é: %s
+				Seu código de redefinição é: %s
 
-				Assim que fizer login novamente, recomendamos alterá-la em "Meu perfil".
+				Informe esse código na tela "Esqueci minha senha" para cadastrar uma nova senha.
+				Ele vale por 15 minutos e só pode ser usado uma vez.
 
-				Se você não solicitou essa alteração, entre em contato com um administrador.
-				""".formatted(nome, novaSenha));
+				Se você não solicitou essa alteração, ignore este e-mail: sua senha atual continua valendo.
+				""".formatted(nome, codigo));
 
 		mailSender.send(mensagem);
 	}

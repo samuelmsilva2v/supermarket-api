@@ -24,6 +24,7 @@ import com.example.demo.application.dtos.EditarPerfilPropioRequestDto;
 import com.example.demo.application.dtos.EditarUsuarioRequestDto;
 import com.example.demo.application.dtos.EsqueciSenhaRequestDto;
 import com.example.demo.application.dtos.PaginaResponseDto;
+import com.example.demo.application.dtos.RedefinirSenhaRequestDto;
 import com.example.demo.application.dtos.UsuarioFiltroRequestDto;
 import com.example.demo.application.dtos.UsuarioResponseDto;
 import com.example.demo.domain.services.interfaces.UsuarioDomainService;
@@ -52,10 +53,16 @@ public class UsuarioController {
 		return usuarioDomainService.autenticarUsuario(request);
 	}
 
-	@Operation(summary = "Serviço para solicitar uma nova senha por e-mail, quando o usuário esquece a senha atual.")
+	@Operation(summary = "Serviço para solicitar por e-mail um código de redefinição de senha.")
 	@PostMapping("esqueci-senha")
 	public void esqueciSenha(@RequestBody @Valid EsqueciSenhaRequestDto request) {
 		usuarioDomainService.esqueciSenha(request);
+	}
+
+	@Operation(summary = "Serviço para cadastrar uma nova senha usando o código recebido por e-mail.")
+	@PostMapping("redefinir-senha")
+	public void redefinirSenha(@RequestBody @Valid RedefinirSenhaRequestDto request) {
+		usuarioDomainService.redefinirSenha(request);
 	}
 
 	@Operation(summary = "Serviço para consultar usuários por filtros (username, nome, status, perfil), paginado.")

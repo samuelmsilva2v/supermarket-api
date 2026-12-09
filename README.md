@@ -24,7 +24,7 @@ O sistema garante que as regras de negócio sejam seguidas, como a obrigatorieda
 
 * Autoatendimento: qualquer usuário autenticado pode consultar e editar o próprio nome/sobrenome/e-mail e trocar a própria senha, sem depender de um administrador.
 
-* Recuperação de senha: o usuário informa o e-mail cadastrado e recebe uma nova senha gerada automaticamente, enviada por e-mail através de uma fila de mensageria (RabbitMQ).
+* Recuperação de senha: o usuário informa o e-mail cadastrado e recebe um código de uso único (válido por 15 minutos), enviado por e-mail através de uma fila de mensageria (RabbitMQ); a senha só muda quando ele informa o código e a nova senha.
 
 ### Regras de negócio
 * Não é possível cadastrar produtos ou categorias com o mesmo nome.
@@ -104,7 +104,8 @@ O sistema garante que as regras de negócio sejam seguidas, como a obrigatorieda
 |--------|------------------------------|-----------------------------------------------------------------------------|
 | POST   | `/api/usuario/criar`        | Cadastra um novo usuário *(admin)*                                          |
 | POST   | `/api/usuario/autenticar`   | Autentica um usuário e retorna um token                                     |
-| POST   | `/api/usuario/esqueci-senha`| Gera uma nova senha e envia por e-mail                                      |
+| POST   | `/api/usuario/esqueci-senha`| Gera um código de redefinição e envia por e-mail                            |
+| POST   | `/api/usuario/redefinir-senha`| Troca a senha usando o código recebido por e-mail                         |
 | GET    | `/api/usuario`              | Consulta usuários por filtros (username, nome, status, perfil), paginado *(admin)* |
 | GET    | `/api/usuario/{id}`         | Consulta um usuário através do ID *(admin)*                                 |
 | PUT    | `/api/usuario/{id}`         | Edita um usuário *(admin)*                                                  |
@@ -113,7 +114,7 @@ O sistema garante que as regras de negócio sejam seguidas, como a obrigatorieda
 | PUT    | `/api/usuario/me`           | Edita nome, sobrenome e e-mail do próprio usuário autenticado               |
 | PUT    | `/api/usuario/me/senha`     | Troca a própria senha, mediante confirmação da senha atual                  |
 
-> Todos os endpoints acima, exceto `autenticar` e `esqueci-senha`, exigem um cabeçalho `Authorization: Bearer <token>`. Os marcados como *(admin)* exigem, além disso, que o token pertença a um usuário com perfil `Administrador`.
+> Todos os endpoints acima, exceto `autenticar`, `esqueci-senha` e `redefinir-senha`, exigem um cabeçalho `Authorization: Bearer <token>`. Os marcados como *(admin)* exigem, além disso, que o token pertença a um usuário com perfil `Administrador`.
 
 ## Instalação e Configuração
 
@@ -196,7 +197,7 @@ The system ensures that business rules are followed, such as mandatory categorie
 
 * Self-service: any authenticated user can view and edit their own name/surname/email, and change their own password, without needing an administrator.
 
-* Password recovery: the user provides their registered e-mail and receives a newly generated password by e-mail, sent through a message queue (RabbitMQ).
+* Password recovery: the user provides their registered e-mail and receives a one-time code (valid for 15 minutes) by e-mail, sent through a message queue (RabbitMQ); the password only changes when they submit the code and the new password.
 
 ### Business Rules
 * Products and categories cannot be registered with a duplicate name.
@@ -276,7 +277,8 @@ The system ensures that business rules are followed, such as mandatory categorie
 |--------|--------------------------------|-------------------------------------------------------------------------|
 | POST   | `/api/usuario/criar`          | Registers a new user *(admin)*                                          |
 | POST   | `/api/usuario/autenticar`     | Authenticates a user and returns a token                                |
-| POST   | `/api/usuario/esqueci-senha`  | Generates a new password and sends it by e-mail                         |
+| POST   | `/api/usuario/esqueci-senha`  | Generates a reset code and sends it by e-mail                           |
+| POST   | `/api/usuario/redefinir-senha`| Changes the password using the code received by e-mail                  |
 | GET    | `/api/usuario`                | Retrieves users by filters (username, name, status, role), paginated *(admin)* |
 | GET    | `/api/usuario/{id}`           | Retrieves a user by ID *(admin)*                                        |
 | PUT    | `/api/usuario/{id}`           | Edits a user *(admin)*                                                  |
@@ -285,7 +287,7 @@ The system ensures that business rules are followed, such as mandatory categorie
 | PUT    | `/api/usuario/me`             | Edits the authenticated user's own name, surname and e-mail             |
 | PUT    | `/api/usuario/me/senha`       | Changes the user's own password, given the current password             |
 
-> Every endpoint above except `autenticar` and `esqueci-senha` requires an `Authorization: Bearer <token>` header. Those marked *(admin)* additionally require the token to belong to a user with the `Administrador` role.
+> Every endpoint above except `autenticar`, `esqueci-senha` and `redefinir-senha` requires an `Authorization: Bearer <token>` header. Those marked *(admin)* additionally require the token to belong to a user with the `Administrador` role.
 
 ## Installation and Configuration
 
