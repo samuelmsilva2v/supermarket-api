@@ -48,7 +48,7 @@ class MovimentacaoEstoqueControllerTest {
 		when(claims.getSubject()).thenReturn("joao.silva");
 		when(movimentacaoEstoqueDomainService.registrarMovimentacao(request, "joao.silva")).thenReturn(response);
 
-		var result = movimentacaoEstoqueController.post(request, httpRequest);
+		var result = movimentacaoEstoqueController.registrar(request, httpRequest);
 
 		assertEquals(response, result);
 		verify(movimentacaoEstoqueDomainService, times(1)).registrarMovimentacao(request, "joao.silva");
@@ -62,7 +62,7 @@ class MovimentacaoEstoqueControllerTest {
 
 		when(movimentacaoEstoqueDomainService.consultarHistoricoPorProduto(produtoId, 0, 10)).thenReturn(response);
 
-		var result = movimentacaoEstoqueController.getByProduto(produtoId, 0, 10);
+		var result = movimentacaoEstoqueController.consultarHistorico(produtoId, 0, 10);
 
 		assertEquals(response, result);
 		verify(movimentacaoEstoqueDomainService, times(1)).consultarHistoricoPorProduto(produtoId, 0, 10);

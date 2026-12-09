@@ -73,7 +73,7 @@ class UsuarioControllerTest {
 
 		when(usuarioDomainService.consultarUsuariosPaginado(filtro, 0, 10)).thenReturn(response);
 
-		var result = usuarioController.getByFiltro(filtro, 0, 10);
+		var result = usuarioController.consultar(filtro, 0, 10);
 
 		assertEquals(response, result);
 		verify(usuarioDomainService, times(1)).consultarUsuariosPaginado(filtro, 0, 10);
@@ -89,7 +89,7 @@ class UsuarioControllerTest {
 
 		when(usuarioDomainService.editarUsuario(id, request)).thenReturn(response);
 
-		var result = usuarioController.put(id, request);
+		var result = usuarioController.editar(id, request);
 
 		assertEquals(response, result);
 		verify(usuarioDomainService, times(1)).editarUsuario(id, request);

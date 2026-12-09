@@ -48,7 +48,7 @@ class CategoriaControllerTest {
 
 		when(categoriaDomainService.registrarCategoria(request)).thenReturn(response);
 
-		var result = categoriaController.post(request);
+		var result = categoriaController.criar(request);
 
 		assertEquals(response, result);
 		verify(categoriaDomainService, times(1)).registrarCategoria(request);
@@ -59,7 +59,7 @@ class CategoriaControllerTest {
 
 		when(categoriaDomainService.editarCategoria(id, request)).thenReturn(response);
 
-		var result = categoriaController.put(id, request);
+		var result = categoriaController.atualizar(id, request);
 
 		assertEquals(response, result);
 		verify(categoriaDomainService, times(1)).editarCategoria(id, request);
@@ -70,7 +70,7 @@ class CategoriaControllerTest {
 
 		when(categoriaDomainService.excluirCategoria(id)).thenReturn("Categoria \"Bebidas\" excluída com sucesso!");
 
-		var result = categoriaController.delete(id);
+		var result = categoriaController.excluir(id);
 
 		assertEquals("Categoria \"Bebidas\" excluída com sucesso!", result);
 		verify(categoriaDomainService, times(1)).excluirCategoria(id);
@@ -81,7 +81,7 @@ class CategoriaControllerTest {
 
 		when(categoriaDomainService.consultarCategoriaPorId(id)).thenReturn(response);
 
-		var result = categoriaController.getById(id);
+		var result = categoriaController.buscarPorId(id);
 
 		assertEquals(response, result);
 		verify(categoriaDomainService, times(1)).consultarCategoriaPorId(id);
@@ -92,7 +92,7 @@ class CategoriaControllerTest {
 
 		when(categoriaDomainService.consultarCategorias()).thenReturn(List.of(response));
 
-		var result = categoriaController.getAll();
+		var result = categoriaController.listar();
 
 		assertEquals(1, result.size());
 		verify(categoriaDomainService, times(1)).consultarCategorias();
@@ -106,7 +106,7 @@ class CategoriaControllerTest {
 
 		when(categoriaDomainService.consultarCategoriaPorNome("Beb", 0, 10)).thenReturn(pagina);
 
-		var result = categoriaController.getByName("Beb", 0, 10);
+		var result = categoriaController.consultar("Beb", 0, 10);
 
 		assertEquals(pagina, result);
 		verify(categoriaDomainService, times(1)).consultarCategoriaPorNome("Beb", 0, 10);

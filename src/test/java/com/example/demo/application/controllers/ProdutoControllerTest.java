@@ -55,7 +55,7 @@ class ProdutoControllerTest {
 
 		when(produtoDomainService.registrarProduto(request)).thenReturn(response);
 
-		var result = produtoController.post(request);
+		var result = produtoController.criar(request);
 
 		assertEquals(response, result);
 		verify(produtoDomainService, times(1)).registrarProduto(request);
@@ -66,7 +66,7 @@ class ProdutoControllerTest {
 
 		when(produtoDomainService.atualizarProduto(id, request)).thenReturn(response);
 
-		var result = produtoController.put(id, request);
+		var result = produtoController.atualizar(id, request);
 
 		assertEquals(response, result);
 		verify(produtoDomainService, times(1)).atualizarProduto(id, request);
@@ -77,7 +77,7 @@ class ProdutoControllerTest {
 
 		when(produtoDomainService.excluirProduto(id)).thenReturn("Produto \"Suco de Laranja\" excluído com sucesso!");
 
-		var result = produtoController.delete(id);
+		var result = produtoController.excluir(id);
 
 		assertEquals("Produto \"Suco de Laranja\" excluído com sucesso!", result);
 		verify(produtoDomainService, times(1)).excluirProduto(id);
@@ -88,7 +88,7 @@ class ProdutoControllerTest {
 
 		when(produtoDomainService.consultarProdutoPorId(id)).thenReturn(response);
 
-		var result = produtoController.getById(id);
+		var result = produtoController.buscarPorId(id);
 
 		assertEquals(response, result);
 		verify(produtoDomainService, times(1)).consultarProdutoPorId(id);
@@ -99,7 +99,7 @@ class ProdutoControllerTest {
 
 		when(produtoDomainService.consultarProdutos()).thenReturn(List.of(response));
 
-		var result = produtoController.getAll();
+		var result = produtoController.listar();
 
 		assertEquals(1, result.size());
 		verify(produtoDomainService, times(1)).consultarProdutos();
@@ -115,7 +115,7 @@ class ProdutoControllerTest {
 
 		when(produtoDomainService.consultarProdutosPaginado(filtro, 0, 10)).thenReturn(pagina);
 
-		var result = produtoController.getByFiltro(filtro, 0, 10);
+		var result = produtoController.consultar(filtro, 0, 10);
 
 		assertEquals(pagina, result);
 		verify(produtoDomainService, times(1)).consultarProdutosPaginado(filtro, 0, 10);
