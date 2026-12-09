@@ -412,7 +412,7 @@ class SupermarketApiApplicationTests {
 		assertNotNull(response.getId());
 		assertEquals(request.getNome(), response.getNome());
 		assertEquals(request.getPreco(), response.getPreco());
-		assertEquals(request.getQuantidade(), response.getQuantidade());
+		assertEquals(12, response.getQuantidade());
 		assertEquals(request.getUnidadeMedida(), response.getUnidadeMedida());
 		assertEquals(request.getCategoriaId(), response.getCategoria().getId());
 	}
@@ -420,6 +420,16 @@ class SupermarketApiApplicationTests {
 	@Test
 	@Order(16)
 	public void excluirProdutoTest() throws Exception {
+
+		var saida = new RegistrarMovimentacaoEstoqueRequestDto();
+		saida.setProdutoId(idProdutoTeste);
+		saida.setTipo(TipoMovimentacao.SAIDA);
+		saida.setQuantidade(12);
+		saida.setMotivo("Zerando o estoque antes da exclusão");
+
+		mockMvc.perform(post("/api/movimentacoes-estoque").contentType("application/json")
+				.header("Authorization", "Bearer " + tokenUsuarioTeste)
+				.content(objectMapper.writeValueAsString(saida))).andExpect(status().isOk());
 
 		MvcResult result = mockMvc.perform(delete("/api/produtos/" + idProdutoTeste).contentType("application/json")
 				.header("Authorization", "Bearer " + tokenUsuarioTeste))

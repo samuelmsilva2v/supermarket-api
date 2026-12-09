@@ -176,6 +176,21 @@ class ProdutoDomainServiceImplTest {
 	}
 
 	@Test
+	void atualizarProduto_naoDeveAlterarQuantidade_queSoMudaPorMovimentacao() {
+
+		request.setQuantidade(99);
+
+		when(produtoRepository.existsByNomeAndIdNot("Suco de Laranja", idProduto)).thenReturn(false);
+		when(produtoRepository.findById(idProduto)).thenReturn(Optional.of(produto));
+		when(categoriaRepository.existsById(idCategoria)).thenReturn(true);
+		when(categoriaRepository.findById(idCategoria)).thenReturn(Optional.of(categoria));
+
+		produtoDomainService.atualizarProduto(idProduto, request);
+
+		assertEquals(5, produto.getQuantidade());
+	}
+
+	@Test
 	void excluirProduto_deveLancarExcecao_quandoNaoEncontrado() {
 
 		when(produtoRepository.findById(idProduto)).thenReturn(Optional.empty());
