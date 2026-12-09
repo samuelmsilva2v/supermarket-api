@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.application.dtos.AlterarSenhaRequestDto;
 import com.example.demo.application.dtos.AtualizarStatusUsuarioRequestDto;
@@ -220,7 +221,9 @@ public class UsuarioDomainServiceImpl implements UsuarioDomainService {
 		return toUsuarioResponseDto(usuario);
 	}
 
+	// Se a publicação no RabbitMQ falhar, desfaz a troca da senha: senão o usuário fica com uma senha que nunca recebeu.
 	@Override
+	@Transactional
 	public void esqueciSenha(EsqueciSenhaRequestDto request) {
 
 		var usuario = usuarioRepository.findByEmail(request.getEmail());
