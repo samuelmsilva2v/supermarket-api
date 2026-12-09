@@ -14,26 +14,6 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: docker
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: supermarketDB
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-    env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/supermarketDB
-      SPRING_DATASOURCE_USERNAME: docker
-      SPRING_DATASOURCE_PASSWORD: password
-
     steps:
       - uses: actions/checkout@v7
 
