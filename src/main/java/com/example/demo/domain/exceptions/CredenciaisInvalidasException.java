@@ -1,6 +1,6 @@
 package com.example.demo.domain.exceptions;
 
-public class CredenciaisInvalidasException extends RuntimeException {
+public class CredenciaisInvalidasException extends DomainException {
 	private static final long serialVersionUID = 1L;
 
 	public CredenciaisInvalidasException() {

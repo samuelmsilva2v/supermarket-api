@@ -27,6 +27,7 @@ import com.example.demo.application.dtos.CategoriaRequestDto;
 import com.example.demo.application.dtos.CategoriaResponseDto;
 import com.example.demo.application.dtos.DashboardResponseDto;
 import com.example.demo.domain.exceptions.CategoriaComNomeDuplicadoException;
+import com.example.demo.domain.exceptions.CategoriaComProdutosException;
 import com.example.demo.domain.models.entities.Categoria;
 import com.example.demo.infrastructure.repositories.CategoriaRepository;
 import com.example.demo.infrastructure.repositories.ProdutoRepository;
@@ -143,7 +144,7 @@ class CategoriaDomainServiceImplTest {
 		when(categoriaRepository.findById(id)).thenReturn(Optional.of(categoria));
 		when(produtoRepository.existsByCategoriaId(id)).thenReturn(true);
 
-		var ex = assertThrows(RuntimeException.class, () -> categoriaDomainService.excluirCategoria(id));
+		var ex = assertThrows(CategoriaComProdutosException.class, () -> categoriaDomainService.excluirCategoria(id));
 
 		assertEquals("Não é possível excluir a categoria \"Bebidas\" pois existem produtos associados a ela.",
 				ex.getMessage());

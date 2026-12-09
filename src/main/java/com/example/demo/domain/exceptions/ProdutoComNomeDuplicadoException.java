@@ -1,6 +1,6 @@
 package com.example.demo.domain.exceptions;
 
-public class ProdutoComNomeDuplicadoException extends RuntimeException {
+public class ProdutoComNomeDuplicadoException extends DomainException {
 	
 	private static final long serialVersionUID = 1L;
 

@@ -15,6 +15,7 @@ import com.example.demo.application.dtos.CategoriaResponseDto;
 import com.example.demo.application.dtos.DashboardResponseDto;
 import com.example.demo.application.dtos.PaginaResponseDto;
 import com.example.demo.domain.exceptions.CategoriaComNomeDuplicadoException;
+import com.example.demo.domain.exceptions.CategoriaComProdutosException;
 import com.example.demo.domain.models.entities.Categoria;
 import com.example.demo.domain.services.interfaces.CategoriaDomainService;
 import com.example.demo.infrastructure.repositories.CategoriaRepository;
@@ -73,7 +74,7 @@ public class CategoriaDomainServiceImpl implements CategoriaDomainService {
 				.orElseThrow(() -> new EntityNotFoundException("Categoria com ID " + id + " não encontrada."));
 
 		if (produtoRepository.existsByCategoriaId(id))
-	        throw new RuntimeException("Não é possível excluir a categoria \"" + categoria.getNome() + "\" pois existem produtos associados a ela.");
+			throw new CategoriaComProdutosException(categoria.getNome());
 
 		categoriaRepository.deleteById(id);
 

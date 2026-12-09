@@ -1,6 +1,6 @@
 package com.example.demo.domain.exceptions;
 
-public class EstoqueInsuficienteException extends RuntimeException {
+public class EstoqueInsuficienteException extends DomainException {
 	private static final long serialVersionUID = 1L;
 
 	public EstoqueInsuficienteException(String nome, Integer quantidadeDisponivel, Integer quantidadeSolicitada) {

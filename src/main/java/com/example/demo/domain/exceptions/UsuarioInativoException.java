@@ -1,6 +1,6 @@
 package com.example.demo.domain.exceptions;
 
-public class UsuarioInativoException extends RuntimeException {
+public class UsuarioInativoException extends DomainException {
 	private static final long serialVersionUID = 1L;
 
 	public UsuarioInativoException() {
