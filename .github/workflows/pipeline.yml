@@ -1,4 +1,4 @@
-name: Pipeline
+name: CI/CD
 
 on:
   push:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build-e-testes:
-    name: Build e testes
+  build-and-test:
+    name: Build and test
     runs-on: ubuntu-latest
 
     services:
@@ -43,5 +43,5 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Compilar, testar e empacotar
+      - name: Compile, test and package
         run: ./mvnw -B verify
